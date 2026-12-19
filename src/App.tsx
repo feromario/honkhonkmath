@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Phaser from 'phaser'
 import './App.css'
 
-const DEBUG_MODE = true
+const DEBUG_MODE = false
 
 // creates scene for objects and behaviours
 class NumberScene extends Phaser.Scene {
@@ -17,12 +17,91 @@ class NumberScene extends Phaser.Scene {
     // Zero gravity lets dynamic bodies move freely in any direction.
     this.matter.world.setBounds(0, 0, this.scale.width, this.scale.height)
 
+    const centerX = this.scale.width / 2
+    const centerY = this.scale.height / 2
+    const getPanelScale = (width: number, height: number) =>
+      Math.min(1, (width - 32) / 920, (height - 32) / 220)
+    const panel = this.add.container(centerX, centerY)
+      .setScale(getPanelScale(this.scale.width, this.scale.height))
+
+    // Draw the centered construction panel and its empty input area.
+    const panelGraphics = this.add.graphics()
+    panelGraphics.fillStyle(0xf8fafc, 0.95)
+    panelGraphics.fillRoundedRect(-460, -110, 920, 220, 18)
+    panelGraphics.lineStyle(3, 0x374151, 1)
+    panelGraphics.strokeRoundedRect(-460, -110, 920, 220, 18)
+    panelGraphics.fillStyle(0xffffff, 1)
+    panelGraphics.fillRoundedRect(-436, -58, 570, 136, 10)
+    panelGraphics.lineStyle(2, 0x9ca3af, 1)
+    panelGraphics.strokeRoundedRect(-436, -58, 570, 136, 10)
+    panel.add(panelGraphics)
+
+    const constructionLabel = this.add.text(-151, -84, 'CONSTRUCTION ZONE', {
+      fontFamily: 'Arial',
+      fontSize: '16px',
+      color: '#374151',
+    }).setOrigin(0.5)
+    panel.add(constructionLabel)
+
+    const equalsButton = this.add.rectangle(202, 0, 88, 88, 0xf59e0b)
+      .setStrokeStyle(3, 0x374151)
+      .setInteractive({ useHandCursor: true })
+    panel.add(equalsButton)
+
+    const equalsLabel = this.add.text(202, 0, '=', {
+      fontFamily: 'Ranchers',
+      fontSize: '52px',
+      color: '#131110',
+    }).setOrigin(0.5)
+    panel.add(equalsLabel)
+
+    const resultBox = this.add.rectangle(353, 12, 166, 100, 0xffffff)
+      .setStrokeStyle(2, 0x9ca3af)
+    panel.add(resultBox)
+
+    const resultLabel = this.add.text(353, -54, 'RESULT', {
+      fontFamily: 'Arial',
+      fontSize: '16px',
+      color: '#374151',
+    }).setOrigin(0.5)
+    panel.add(resultLabel)
+
+    const resultText = this.add.text(353, 12, '?', {
+      fontFamily: 'Ranchers',
+      fontSize: '42px',
+      color: '#131110',
+    }).setOrigin(0.5)
+    panel.add(resultText)
+
+    // The equals button will calculate once draggable number and operator pieces exist.
+    equalsButton.on('pointerdown', () => {
+      resultText.setFontSize('18px').setText('Add equation pieces')
+    })
+
     // Keep objects at the size they had under FIT mode while the canvas resizes.
     const objectScale = Math.min(this.scale.width / 1600, this.scale.height / 1200)
+    const panelWidth = 920 * getPanelScale(this.scale.width, this.scale.height)
+    const panelHeight = 220 * getPanelScale(this.scale.width, this.scale.height)
+    const spawnGap = Phaser.Math.Between(50, 260)
+    const spawnSide = Phaser.Math.Between(0, 3)
+    let numberX = centerX
+    let numberY = centerY
+
+    if (spawnSide === 0 || spawnSide === 1) {
+      numberX = Phaser.Math.FloatBetween(centerX - panelWidth / 2, centerX + panelWidth / 2)
+      numberY = centerY + (spawnSide === 0 ? -1 : 1) * (panelHeight / 2 + spawnGap)
+    } else {
+      numberX = centerX + (spawnSide === 2 ? -1 : 1) * (panelWidth / 2 + spawnGap)
+      numberY = Phaser.Math.FloatBetween(centerY - panelHeight / 2, centerY + panelHeight / 2)
+    }
+
+    numberX = Phaser.Math.Clamp(numberX, 80, this.scale.width - 80)
+    numberY = Phaser.Math.Clamp(numberY, 80, this.scale.height - 80)
+
     const number = this.add
       .text(
-        this.scale.width / 2,
-        this.scale.height / 2,
+        numberX,
+        numberY,
         '7',
         { fontFamily: 'Ranchers', fontSize: `${Math.round(144 * objectScale)}px`, color: '#131110' },
       )
@@ -44,7 +123,8 @@ class NumberScene extends Phaser.Scene {
 
     this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
       this.matter.world.setBounds(0, 0, gameSize.width, gameSize.height)
-      number.setPosition(gameSize.width / 2, gameSize.height / 2)
+      panel.setPosition(gameSize.width / 2, gameSize.height / 2)
+      panel.setScale(getPanelScale(gameSize.width, gameSize.height))
     })
 
     if (!DEBUG_MODE) {
