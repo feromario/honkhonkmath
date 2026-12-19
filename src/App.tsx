@@ -4,9 +4,16 @@ import './App.css'
 
 const DEBUG_MODE = false
 
+type EquationToken = {
+  value: string
+  kind: 'number' | 'operator'
+  object: Phaser.GameObjects.Text
+  body: Phaser.Types.Physics.Matter.MatterBody
+}
+
 // creates scene for objects and behaviours
 class NumberScene extends Phaser.Scene {
-  private physicsNumber: Phaser.Types.Physics.Matter.MatterBody | null = null
+  private tokens: EquationToken[] = []
   private cursorSquare: Phaser.GameObjects.Rectangle | null = null
 
   constructor() {
@@ -73,53 +80,98 @@ class NumberScene extends Phaser.Scene {
     }).setOrigin(0.5)
     panel.add(resultText)
 
-    // The equals button will calculate once draggable number and operator pieces exist.
+    // The equals button will calculate after the token scanner is added.
     equalsButton.on('pointerdown', () => {
-      resultText.setFontSize('18px').setText('Add equation pieces')
+      resultText.setFontSize('18px').setText('Evaluator next')
     })
 
     // Keep objects at the size they had under FIT mode while the canvas resizes.
     const objectScale = Math.min(this.scale.width / 1600, this.scale.height / 1200)
-    const panelWidth = 920 * getPanelScale(this.scale.width, this.scale.height)
-    const panelHeight = 220 * getPanelScale(this.scale.width, this.scale.height)
-    const spawnGap = Phaser.Math.Between(50, 260)
-    const spawnSide = Phaser.Math.Between(0, 3)
-    let numberX = centerX
-    let numberY = centerY
+    const panelScale = getPanelScale(this.scale.width, this.scale.height)
+    const panelWidth = 920 * panelScale
+    const panelHeight = 220 * panelScale
+    const panelLeft = centerX - panelWidth / 2
+    const panelRight = centerX + panelWidth / 2
+    const panelTop = centerY - panelHeight / 2
+    const panelBottom = centerY + panelHeight / 2
+    const tokenDefinitions: Array<Pick<EquationToken, 'value' | 'kind'>> = [
+      { value: '7', kind: 'number' },
+      { value: '1', kind: 'number' },
+      { value: '2', kind: 'number' },
+      { value: '3', kind: 'number' },
+      { value: '4', kind: 'number' },
+      { value: '5', kind: 'number' },
+      { value: '−', kind: 'operator' },
+      { value: '+', kind: 'operator' },
+      { value: '×', kind: 'operator' },
+    ]
 
-    if (spawnSide === 0 || spawnSide === 1) {
-      numberX = Phaser.Math.FloatBetween(centerX - panelWidth / 2, centerX + panelWidth / 2)
-      numberY = centerY + (spawnSide === 0 ? -1 : 1) * (panelHeight / 2 + spawnGap)
-    } else {
-      numberX = centerX + (spawnSide === 2 ? -1 : 1) * (panelWidth / 2 + spawnGap)
-      numberY = Phaser.Math.FloatBetween(centerY - panelHeight / 2, centerY + panelHeight / 2)
+    const addToken = (value: string, kind: EquationToken['kind'], x: number, y: number) => {
+      const object = this.add
+        .text(x, y, value, {
+          fontFamily: 'Ranchers',
+          fontSize: `${Math.round(144 * objectScale)}px`,
+          color: '#131110',
+        })
+        .setOrigin(0.5)
+
+      const width = kind === 'number'
+        ? Math.max(30 * objectScale, Math.min(66 * objectScale, object.width * 0.8))
+        : value === '−'
+          ? 76 * objectScale
+          : 72 * objectScale
+      const height = kind === 'number'
+        ? 112 * objectScale
+        : value === '−'
+          ? 28 * objectScale
+          : 72 * objectScale
+
+      const body = this.matter.add.gameObject(object, {
+        isStatic: DEBUG_MODE,
+        restitution: 1,
+        friction: 0,
+        frictionAir: 0,
+        shape: { type: 'rectangle', width, height },
+      })
+      object.setOrigin(0.5)
+      this.tokens.push({ value, kind, object, body })
     }
 
-    numberX = Phaser.Math.Clamp(numberX, 80, this.scale.width - 80)
-    numberY = Phaser.Math.Clamp(numberY, 80, this.scale.height - 80)
-
-    const number = this.add
-      .text(
-        numberX,
-        numberY,
-        '7',
-        { fontFamily: 'Ranchers', fontSize: `${Math.round(144 * objectScale)}px`, color: '#131110' },
-      )
-      .setOrigin(0.5) // sets center of the text in the middle of it
-
-    // A single, slightly smaller rectangle keeps the hitbox simple to adjust.
-    this.physicsNumber = this.matter.add.gameObject(number, {
-      isStatic: DEBUG_MODE,
-      restitution: 1,
-      friction: 0,
-      frictionAir: 0,
-      shape: {
-        type: 'rectangle',
-        width: 66 * objectScale,
-        height: 112 * objectScale,
-      },
+    const sideCounts = [0, 0, 0, 0]
+    tokenDefinitions.forEach((_, index) => {
+      sideCounts[index % 4] += 1
     })
-    number.setOrigin(0.5)
+    const sideSlots = [0, 0, 0, 0]
+    const edgeMargin = 80 * objectScale
+    const randomGap = (availableSpace: number) =>
+      Phaser.Math.Between(50, Math.max(50, Math.min(260, availableSpace)))
+
+    tokenDefinitions.forEach((token, index) => {
+      const side = index % 4
+      const slot = sideSlots[side]
+      sideSlots[side] += 1
+      const fraction = (slot + 1) / (sideCounts[side] + 1)
+      let x: number
+      let y: number
+
+      if (side === 0) {
+        x = panelLeft + panelWidth * fraction
+        y = panelTop - randomGap(panelTop - edgeMargin)
+      } else if (side === 1) {
+        x = panelRight + randomGap(this.scale.width - panelRight - edgeMargin)
+        y = Phaser.Math.Linear(edgeMargin, this.scale.height - edgeMargin, fraction)
+      } else if (side === 2) {
+        x = panelRight - panelWidth * fraction
+        y = panelBottom + randomGap(this.scale.height - panelBottom - edgeMargin)
+      } else {
+        x = panelLeft - randomGap(panelLeft - edgeMargin)
+        y = Phaser.Math.Linear(edgeMargin, this.scale.height - edgeMargin, fraction)
+      }
+
+      x = Phaser.Math.Clamp(x, edgeMargin, this.scale.width - edgeMargin)
+      y = Phaser.Math.Clamp(y, edgeMargin, this.scale.height - edgeMargin)
+      addToken(token.value, token.kind, x, y)
+    })
 
     this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
       this.matter.world.setBounds(0, 0, gameSize.width, gameSize.height)
@@ -128,14 +180,16 @@ class NumberScene extends Phaser.Scene {
     })
 
     if (!DEBUG_MODE) {
-      // A tiny random velocity and spin create a slow, steady space-like drift.
-      const startingAngle = Phaser.Math.FloatBetween(0, Math.PI * 2)
-      this.matter.setVelocity(
-        this.physicsNumber,
-        Math.cos(startingAngle) * 0.01,
-        Math.sin(startingAngle) * 0.01,
-      )
-      this.matter.setAngularVelocity(this.physicsNumber, 0.0001)
+      for (const token of this.tokens) {
+        // A tiny random velocity and spin give each piece a slow, independent drift.
+        const startingAngle = Phaser.Math.FloatBetween(0, Math.PI * 2)
+        this.matter.setVelocity(
+          token.body,
+          Math.cos(startingAngle) * 0.01,
+          Math.sin(startingAngle) * 0.01,
+        )
+        this.matter.setAngularVelocity(token.body, 0.0001)
+      }
     }
 
     // This static body follows the pointer and pushes dynamic bodies it overlaps.
