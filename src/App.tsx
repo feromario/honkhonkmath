@@ -21,7 +21,7 @@ class NumberScene extends Phaser.Scene {
   }
 
   create() { // runs when scene starts
-    // Zero gravity lets dynamic bodies move freely in any direction.
+    // With no gravity, each token stays at rest until a collision moves it.
     this.matter.world.setBounds(0, 0, this.scale.width, this.scale.height)
 
     const centerX = this.scale.width / 2
@@ -128,9 +128,10 @@ class NumberScene extends Phaser.Scene {
 
       const body = this.matter.add.gameObject(object, {
         isStatic: DEBUG_MODE,
-        restitution: 1,
-        friction: 0,
-        frictionAir: 0,
+        density: 0.02,
+        restitution: 0.05,
+        friction: 0.1,
+        frictionAir: 0.04,
         shape: { type: 'rectangle', width, height },
       })
       object.setOrigin(0.5)
@@ -179,20 +180,7 @@ class NumberScene extends Phaser.Scene {
       panel.setScale(getPanelScale(gameSize.width, gameSize.height))
     })
 
-    if (!DEBUG_MODE) {
-      for (const token of this.tokens) {
-        // A tiny random velocity and spin give each piece a slow, independent drift.
-        const startingAngle = Phaser.Math.FloatBetween(0, Math.PI * 2)
-        this.matter.setVelocity(
-          token.body,
-          Math.cos(startingAngle) * 0.01,
-          Math.sin(startingAngle) * 0.01,
-        )
-        this.matter.setAngularVelocity(token.body, 0.0001)
-      }
-    }
-
-    // This static body follows the pointer and pushes dynamic bodies it overlaps.
+    // This dynamic body follows the pointer and pushes tokens it overlaps.
     const pointer = this.input.activePointer
     const cursorSquare = this.add
       .rectangle(pointer.worldX, pointer.worldY, 32 * objectScale, 32 * objectScale, 0xf59e0b)
