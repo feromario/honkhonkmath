@@ -3,9 +3,9 @@ import './App.css'
 
 function App() {
   return (
-    <div>
-      <h1>Welcome to honkhonkmath</h1>
-    </div>
+    <main>
+      {/* This blank area is where we'll build the game scene later. */}
+    </main>
   )
 }
 
