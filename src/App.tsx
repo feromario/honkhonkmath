@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import Phaser from 'phaser'
 import './App.css'
 
+const DEBUG_MODE = true
+
 // creates scene for objects and behaviours
 class NumberScene extends Phaser.Scene {
   private physicsNumber: Phaser.Types.Physics.Matter.MatterBody | null = null
@@ -12,7 +14,7 @@ class NumberScene extends Phaser.Scene {
   }
 
   create() { // runs when scene starts
-    // Zero gravity lets the number keep moving in any direction.
+    // Zero gravity lets dynamic bodies move freely in any direction.
     this.matter.world.setBounds(0, 0, this.scale.width, this.scale.height)
 
     const number = this.add
@@ -24,21 +26,30 @@ class NumberScene extends Phaser.Scene {
       )
       .setOrigin(0.5) // sets center of the text in the middle of it
 
-    // Give the number a physics body that bounces off the world bounds.
+    // A single, slightly smaller rectangle keeps the hitbox simple to adjust.
     this.physicsNumber = this.matter.add.gameObject(number, {
+      isStatic: DEBUG_MODE,
       restitution: 1,
       friction: 0,
       frictionAir: 0,
+      shape: {
+        type: 'rectangle',
+        width: 66,
+        height: 112,
+      },
     })
+    number.setOrigin(0.5)
 
-    // A tiny random velocity and spin create a slow, steady space-like drift.
-    const startingAngle = Phaser.Math.FloatBetween(0, Math.PI * 2)
-    this.matter.setVelocity(
-      this.physicsNumber,
-      Math.cos(startingAngle) * 0.01,
-      Math.sin(startingAngle) * 0.01,
-    )
-    this.matter.setAngularVelocity(this.physicsNumber, 0.0001)
+    if (!DEBUG_MODE) {
+      // A tiny random velocity and spin create a slow, steady space-like drift.
+      const startingAngle = Phaser.Math.FloatBetween(0, Math.PI * 2)
+      this.matter.setVelocity(
+        this.physicsNumber,
+        Math.cos(startingAngle) * 0.01,
+        Math.sin(startingAngle) * 0.01,
+      )
+      this.matter.setAngularVelocity(this.physicsNumber, 0.0001)
+    }
 
     // This static body follows the pointer and pushes dynamic bodies it overlaps.
     const pointer = this.input.activePointer
@@ -98,7 +109,7 @@ function App() {
         },
         physics: {
           default: 'matter',
-          matter: { gravity: { x: 0, y: 0 } },
+          matter: { gravity: { x: 0, y: 0 }, debug: DEBUG_MODE },
         },
         scene: NumberScene,
       })
