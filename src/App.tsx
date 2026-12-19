@@ -17,12 +17,14 @@ class NumberScene extends Phaser.Scene {
     // Zero gravity lets dynamic bodies move freely in any direction.
     this.matter.world.setBounds(0, 0, this.scale.width, this.scale.height)
 
+    // Keep objects at the size they had under FIT mode while the canvas resizes.
+    const objectScale = Math.min(this.scale.width / 1600, this.scale.height / 1200)
     const number = this.add
       .text(
         this.scale.width / 2,
         this.scale.height / 2,
         '7',
-        { fontFamily: 'Ranchers', fontSize: '144px', color: '#131110' },
+        { fontFamily: 'Ranchers', fontSize: `${Math.round(144 * objectScale)}px`, color: '#131110' },
       )
       .setOrigin(0.5) // sets center of the text in the middle of it
 
@@ -34,11 +36,16 @@ class NumberScene extends Phaser.Scene {
       frictionAir: 0,
       shape: {
         type: 'rectangle',
-        width: 66,
-        height: 112,
+        width: 66 * objectScale,
+        height: 112 * objectScale,
       },
     })
     number.setOrigin(0.5)
+
+    this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
+      this.matter.world.setBounds(0, 0, gameSize.width, gameSize.height)
+      number.setPosition(gameSize.width / 2, gameSize.height / 2)
+    })
 
     if (!DEBUG_MODE) {
       // A tiny random velocity and spin create a slow, steady space-like drift.
@@ -54,7 +61,7 @@ class NumberScene extends Phaser.Scene {
     // This static body follows the pointer and pushes dynamic bodies it overlaps.
     const pointer = this.input.activePointer
     const cursorSquare = this.add
-      .rectangle(pointer.worldX, pointer.worldY, 32, 32, 0xf59e0b)
+      .rectangle(pointer.worldX, pointer.worldY, 32 * objectScale, 32 * objectScale, 0xf59e0b)
       .setDepth(1)
     this.cursorSquare = cursorSquare
     this.matter.add.gameObject(cursorSquare, {
@@ -104,8 +111,7 @@ function App() {
         backgroundColor: '#ffffff',
         parent: container,
         scale: {
-          mode: Phaser.Scale.FIT,
-          autoCenter: Phaser.Scale.CENTER_BOTH,
+          mode: Phaser.Scale.RESIZE,
         },
         physics: {
           default: 'matter',
