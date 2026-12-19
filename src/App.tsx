@@ -90,7 +90,11 @@ const getPanelScale = (width: number, height: number) =>
 // creates scene for objects and behaviours
 class NumberScene extends Phaser.Scene {
   private tokens: EquationToken[] = []
-  private cursorSquare: Phaser.GameObjects.Rectangle | null = null
+  private cursorBox: Phaser.GameObjects.Rectangle | null = null
+  private cursorFront: Phaser.GameObjects.Rectangle | null = null
+  private cursorBack: Phaser.GameObjects.Rectangle | null = null
+  private cursorHalfLength = 0
+  private cursorMarkerHeight = 0
 
   constructor() {
     super('NumberScene') // internal name for the scene
@@ -278,17 +282,48 @@ class NumberScene extends Phaser.Scene {
       panel.setScale(getPanelScale(gameSize.width, gameSize.height))
     })
 
-    // This dynamic body follows the pointer and pushes tokens it overlaps.
+    // The front end starts at the pointer; the long box sits behind it.
     const pointer = this.input.activePointer
-    const cursorSquare = this.add
-      .rectangle(pointer.worldX, pointer.worldY, 32 * objectScale, 32 * objectScale, 0xf59e0b)
+    const cursorWidth = 66 * objectScale
+    const cursorHeight = 112 * objectScale
+    const markerHeight = 8 * objectScale
+    this.cursorHalfLength = cursorHeight / 2
+    this.cursorMarkerHeight = markerHeight
+    const cursorBox = this.add
+      .rectangle(
+        pointer.worldX,
+        pointer.worldY + cursorHeight / 2,
+        cursorWidth,
+        cursorHeight,
+        0xf59e0b,
+      )
       .setDepth(1)
-    this.cursorSquare = cursorSquare
-    this.matter.add.gameObject(cursorSquare, {
-      density: 0.01,
-      friction: 0,
-      frictionAir: 0,
+    this.cursorBox = cursorBox
+    this.matter.add.gameObject(cursorBox, {
+      density: 0.005,
+      friction: 0.1,
+      frictionAir: 0.08,
+      shape: { type: 'rectangle', width: cursorWidth, height: cursorHeight },
     })
+
+    this.cursorFront = this.add
+      .rectangle(
+        pointer.worldX,
+        pointer.worldY + markerHeight / 2,
+        cursorWidth * 0.82,
+        markerHeight,
+        0xfef3c7,
+      )
+      .setDepth(2)
+    this.cursorBack = this.add
+      .rectangle(
+        pointer.worldX,
+        pointer.worldY + cursorHeight - markerHeight / 2,
+        cursorWidth * 0.82,
+        markerHeight,
+        0x92400e,
+      )
+      .setDepth(2)
   }
 
   update() {
@@ -339,19 +374,41 @@ class NumberScene extends Phaser.Scene {
       }
     }
 
-    if (!this.cursorSquare) return
+    if (!this.cursorBox || !this.cursorFront || !this.cursorBack) return
 
     const pointer = this.input.activePointer
-    const deltaX = pointer.worldX - this.cursorSquare.x
-    const deltaY = pointer.worldY - this.cursorSquare.y
-    const maxSpeed = 12
-
-    // Chasing with velocity lets the square transfer impact instead of teleporting.
-    this.matter.setVelocity(
-      this.cursorSquare,
-      Phaser.Math.Clamp(deltaX * 0.35, -maxSpeed, maxSpeed),
-      Phaser.Math.Clamp(deltaY * 0.35, -maxSpeed, maxSpeed),
+    const deltaX = pointer.worldX - this.cursorBox.x
+    const deltaY = pointer.worldY - this.cursorBox.y
+    const targetAngle = deltaX * deltaX + deltaY * deltaY > 1
+      ? Phaser.Math.Angle.Between(this.cursorBox.x, this.cursorBox.y, pointer.worldX, pointer.worldY) +
+        Math.PI / 2
+      : this.cursorBox.rotation
+    const distanceToPointer = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
+    const maxSpeed = 2.4
+    const speed = Phaser.Math.Clamp(
+      (distanceToPointer - this.cursorHalfLength) * 0.12,
+      0,
+      maxSpeed,
     )
+
+    // Drive only along the facing direction so pointer wiggles don't push the box sideways.
+    this.matter.setVelocity(
+      this.cursorBox,
+      Math.sin(targetAngle) * speed,
+      -Math.cos(targetAngle) * speed,
+    )
+    this.cursorBox.setRotation(targetAngle)
+    this.matter.setAngularVelocity(this.cursorBox, 0)
+
+    const markerOffset = this.cursorHalfLength - this.cursorMarkerHeight / 2
+    const markerXOffset = Math.sin(this.cursorBox.rotation) * markerOffset
+    const markerYOffset = -Math.cos(this.cursorBox.rotation) * markerOffset
+    this.cursorFront
+      .setPosition(this.cursorBox.x + markerXOffset, this.cursorBox.y + markerYOffset)
+      .setRotation(this.cursorBox.rotation)
+    this.cursorBack
+      .setPosition(this.cursorBox.x - markerXOffset, this.cursorBox.y - markerYOffset)
+      .setRotation(this.cursorBox.rotation)
   }
 }
 
