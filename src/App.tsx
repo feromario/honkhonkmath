@@ -9,6 +9,12 @@ type EquationToken = {
   kind: 'number' | 'operator'
   object: Phaser.GameObjects.Text
   body: Phaser.Types.Physics.Matter.MatterBody
+  rotationToUpright: {
+    startAngle: number
+    rotationDelta: number
+    startedAt: number
+    duration: number
+  } | null
 }
 
 type EquationEvaluation =
@@ -19,33 +25,51 @@ const evaluateEquation = (tokens: EquationToken[]): EquationEvaluation => {
   if (tokens.length === 0) {
     return { valid: false, message: 'Place tokens in zone' }
   }
-  if (tokens.length < 3 || tokens.length % 2 === 0) {
-    return { valid: false, message: 'Invalid equation' }
-  }
 
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
-    const shouldBeNumber = index % 2 === 0
+  const operands: number[] = []
+  const operators: string[] = []
+  let currentDigits = ''
 
-    if (shouldBeNumber) {
-      if (token.kind !== 'number' || !Number.isInteger(Number(token.value))) {
+  // Adjacent digit tokens combine into one operand, such as 3 and 7 becoming 37.
+  for (const token of tokens) {
+    if (token.kind === 'number' && /^\d+$/.test(token.value)) {
+      currentDigits += token.value
+    } else if (
+      token.kind === 'operator' &&
+      ['+', '−', '×'].includes(token.value)
+    ) {
+      if (currentDigits.length === 0) {
         return { valid: false, message: 'Invalid equation' }
       }
-    } else if (
-      token.kind !== 'operator' ||
-      !['+', '−', '×'].includes(token.value)
-    ) {
+      const operand = Number(currentDigits)
+      if (!Number.isSafeInteger(operand)) {
+        return { valid: false, message: 'Invalid equation' }
+      }
+
+      operands.push(operand)
+      operators.push(token.value)
+      currentDigits = ''
+    } else {
       return { valid: false, message: 'Invalid equation' }
     }
   }
 
+  if (currentDigits.length === 0) {
+    return { valid: false, message: 'Invalid equation' }
+  }
+  const finalOperand = Number(currentDigits)
+  if (!Number.isSafeInteger(finalOperand) || operators.length === 0) {
+    return { valid: false, message: 'Invalid equation' }
+  }
+  operands.push(finalOperand)
+
   let total = 0
-  let term = Number(tokens[0].value)
+  let term = operands[0]
   let pendingAdditiveOperator = '+'
 
-  for (let index = 1; index < tokens.length; index += 2) {
-    const operator = tokens[index].value
-    const nextNumber = Number(tokens[index + 1].value)
+  for (let index = 0; index < operators.length; index += 1) {
+    const operator = operators[index]
+    const nextNumber = operands[index + 1]
 
     if (operator === '×') {
       term *= nextNumber
@@ -59,6 +83,9 @@ const evaluateEquation = (tokens: EquationToken[]): EquationEvaluation => {
   total += pendingAdditiveOperator === '−' ? -term : term
   return { valid: true, value: total }
 }
+
+const getPanelScale = (width: number, height: number) =>
+  Math.min(1, (width - 32) / 920, (height - 32) / 220)
 
 // creates scene for objects and behaviours
 class NumberScene extends Phaser.Scene {
@@ -75,8 +102,6 @@ class NumberScene extends Phaser.Scene {
 
     const centerX = this.scale.width / 2
     const centerY = this.scale.height / 2
-    const getPanelScale = (width: number, height: number) =>
-      Math.min(1, (width - 32) / 920, (height - 32) / 220)
     const panel = this.add.container(centerX, centerY)
       .setScale(getPanelScale(this.scale.width, this.scale.height))
 
@@ -208,7 +233,7 @@ class NumberScene extends Phaser.Scene {
         shape: { type: 'rectangle', width, height },
       })
       object.setOrigin(0.5)
-      this.tokens.push({ value, kind, object, body })
+      this.tokens.push({ value, kind, object, body, rotationToUpright: null })
     }
 
     const sideCounts = [0, 0, 0, 0]
@@ -267,6 +292,53 @@ class NumberScene extends Phaser.Scene {
   }
 
   update() {
+    const panelScale = getPanelScale(this.scale.width, this.scale.height)
+    const zoneLeft = this.scale.width / 2 - 436 * panelScale
+    const zoneRight = this.scale.width / 2 + 134 * panelScale
+    const zoneTop = this.scale.height / 2 - 58 * panelScale
+    const zoneBottom = this.scale.height / 2 + 78 * panelScale
+    const now = this.time.now
+
+    for (const token of this.tokens) {
+      const insideZone =
+        token.object.x >= zoneLeft &&
+        token.object.x <= zoneRight &&
+        token.object.y >= zoneTop &&
+        token.object.y <= zoneBottom
+
+      if (!insideZone) {
+        token.rotationToUpright = null
+        continue
+      }
+
+      if (token.rotationToUpright === null) {
+        const startAngle = Phaser.Math.Angle.Wrap(token.object.rotation)
+        const rotationDelta = Phaser.Math.Angle.Wrap(-startAngle)
+        if (Math.abs(rotationDelta) < 0.01) {
+          this.matter.setAngularVelocity(token.body, 0)
+          continue
+        }
+
+        token.rotationToUpright = {
+          startAngle,
+          rotationDelta,
+          startedAt: now,
+          duration: Phaser.Math.Between(3000, 5000),
+        }
+      }
+
+      const rotation = token.rotationToUpright
+      const progress = Phaser.Math.Clamp((now - rotation.startedAt) / rotation.duration, 0, 1)
+      const smoothProgress = progress * progress * (3 - 2 * progress)
+      token.object.setRotation(rotation.startAngle + rotation.rotationDelta * smoothProgress)
+      this.matter.setAngularVelocity(token.body, 0)
+
+      if (progress >= 1) {
+        token.object.setRotation(0)
+        token.rotationToUpright = null
+      }
+    }
+
     if (!this.cursorSquare) return
 
     const pointer = this.input.activePointer
