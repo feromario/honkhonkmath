@@ -1,2 +1,9 @@
 /* styles for the top-level App component */
 
+/* styles phaser canvas container */
+.game-screen {
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+}
+
