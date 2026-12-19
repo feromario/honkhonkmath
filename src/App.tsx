@@ -11,6 +11,55 @@ type EquationToken = {
   body: Phaser.Types.Physics.Matter.MatterBody
 }
 
+type EquationEvaluation =
+  | { valid: true; value: number }
+  | { valid: false; message: string }
+
+const evaluateEquation = (tokens: EquationToken[]): EquationEvaluation => {
+  if (tokens.length === 0) {
+    return { valid: false, message: 'Place tokens in zone' }
+  }
+  if (tokens.length < 3 || tokens.length % 2 === 0) {
+    return { valid: false, message: 'Invalid equation' }
+  }
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]
+    const shouldBeNumber = index % 2 === 0
+
+    if (shouldBeNumber) {
+      if (token.kind !== 'number' || !Number.isInteger(Number(token.value))) {
+        return { valid: false, message: 'Invalid equation' }
+      }
+    } else if (
+      token.kind !== 'operator' ||
+      !['+', '−', '×'].includes(token.value)
+    ) {
+      return { valid: false, message: 'Invalid equation' }
+    }
+  }
+
+  let total = 0
+  let term = Number(tokens[0].value)
+  let pendingAdditiveOperator = '+'
+
+  for (let index = 1; index < tokens.length; index += 2) {
+    const operator = tokens[index].value
+    const nextNumber = Number(tokens[index + 1].value)
+
+    if (operator === '×') {
+      term *= nextNumber
+    } else {
+      total += pendingAdditiveOperator === '−' ? -term : term
+      term = nextNumber
+      pendingAdditiveOperator = operator
+    }
+  }
+
+  total += pendingAdditiveOperator === '−' ? -term : term
+  return { valid: true, value: total }
+}
+
 // creates scene for objects and behaviours
 class NumberScene extends Phaser.Scene {
   private tokens: EquationToken[] = []
@@ -80,9 +129,33 @@ class NumberScene extends Phaser.Scene {
     }).setOrigin(0.5)
     panel.add(resultText)
 
-    // The equals button will calculate after the token scanner is added.
     equalsButton.on('pointerdown', () => {
-      resultText.setFontSize('18px').setText('Evaluator next')
+      const currentPanelScale = getPanelScale(this.scale.width, this.scale.height)
+      const zoneLeft = this.scale.width / 2 - 436 * currentPanelScale
+      const zoneRight = this.scale.width / 2 + 134 * currentPanelScale
+      const zoneTop = this.scale.height / 2 - 58 * currentPanelScale
+      const zoneBottom = this.scale.height / 2 + 78 * currentPanelScale
+      const arrangedTokens = this.tokens
+        .filter(({ object }) =>
+          object.x >= zoneLeft &&
+          object.x <= zoneRight &&
+          object.y >= zoneTop &&
+          object.y <= zoneBottom,
+        )
+        .sort((first, second) => first.object.x - second.object.x)
+
+      const evaluation = evaluateEquation(arrangedTokens)
+      if (evaluation.valid) {
+        resultText
+          .setFontSize('42px')
+          .setColor('#131110')
+          .setText(String(evaluation.value))
+      } else {
+        resultText
+          .setFontSize('16px')
+          .setColor('#b91c1c')
+          .setText(evaluation.message)
+      }
     })
 
     // Keep objects at the size they had under FIT mode while the canvas resizes.
