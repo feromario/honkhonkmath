@@ -8,7 +8,7 @@ type EquationToken = {
   value: string
   kind: 'number' | 'operator'
   object: Phaser.GameObjects.Text
-  body: Phaser.Types.Physics.Matter.MatterBody
+  body: MatterJS.BodyType
   rotationToUpright: {
     startAngle: number
     rotationDelta: number
@@ -90,10 +90,13 @@ const getPanelScale = (width: number, height: number) =>
 // creates scene for objects and behaviours
 class NumberScene extends Phaser.Scene {
   private tokens: EquationToken[] = []
+  private heldToken: EquationToken | null = null
+  private heldTokenCollisionMask: number | null = null
   private cursorBox: Phaser.GameObjects.Rectangle | null = null
   private cursorFront: Phaser.GameObjects.Rectangle | null = null
   private cursorBack: Phaser.GameObjects.Rectangle | null = null
   private cursorHalfLength = 0
+  private cursorGripOffset = 0
   private cursorMarkerHeight = 0
 
   constructor() {
@@ -228,7 +231,7 @@ class NumberScene extends Phaser.Scene {
           ? 28 * objectScale
           : 72 * objectScale
 
-      const body = this.matter.add.gameObject(object, {
+      this.matter.add.gameObject(object, {
         isStatic: DEBUG_MODE,
         density: 0.02,
         restitution: 0.05,
@@ -236,6 +239,9 @@ class NumberScene extends Phaser.Scene {
         frictionAir: 0.04,
         shape: { type: 'rectangle', width, height },
       })
+      const body = this.matter.getMatterBodies([object])[0]
+      if (!body) throw new Error(`Could not create a physics body for token "${value}".`)
+
       object.setOrigin(0.5)
       this.tokens.push({ value, kind, object, body, rotationToUpright: null })
     }
@@ -288,6 +294,7 @@ class NumberScene extends Phaser.Scene {
     const cursorHeight = 112 * objectScale
     const markerHeight = 8 * objectScale
     this.cursorHalfLength = cursorHeight / 2
+    this.cursorGripOffset = this.cursorHalfLength + 68 * objectScale
     this.cursorMarkerHeight = markerHeight
     const cursorBox = this.add
       .rectangle(
@@ -324,6 +331,63 @@ class NumberScene extends Phaser.Scene {
         0x92400e,
       )
       .setDepth(2)
+
+    // Click near the truck to carry the closest piece; click again to drop it.
+    const cursorRadius = Math.hypot(cursorWidth / 2, cursorHeight / 2)
+    const pickupPadding = 12 * objectScale
+    this.input.on('pointerdown', (clickedPointer: Phaser.Input.Pointer) => {
+      const cursorBox = this.cursorBox
+      if (
+        clickedPointer.button !== 0 ||
+        equalsButton.getBounds().contains(clickedPointer.worldX, clickedPointer.worldY) ||
+        !cursorBox
+      ) {
+        return
+      }
+
+      if (this.heldToken) {
+        const heldToken = this.heldToken
+        heldToken.object.setDepth(0)
+        this.matter.body.set(heldToken.body, 'isSensor', false)
+        this.matter.body.setStatic(heldToken.body, false)
+        if (this.heldTokenCollisionMask !== null) {
+          heldToken.body.collisionFilter.mask = this.heldTokenCollisionMask
+        }
+        this.matter.body.setVelocity(heldToken.body, { x: 0, y: 0 })
+        this.heldToken = null
+        this.heldTokenCollisionMask = null
+        return
+      }
+
+      const closestToken = this.tokens
+        .map((token) => ({
+          token,
+          distance: Phaser.Math.Distance.Between(
+            cursorBox.x,
+            cursorBox.y,
+            token.object.x,
+            token.object.y,
+          ),
+          pickupDistance: cursorRadius + Math.hypot(
+            (token.body.bounds.max.x - token.body.bounds.min.x) / 2,
+            (token.body.bounds.max.y - token.body.bounds.min.y) / 2,
+          ) + pickupPadding,
+        }))
+        .filter(({ distance, pickupDistance }) => distance <= pickupDistance)
+        .sort((first, second) => first.distance - second.distance)[0]?.token
+
+      if (!closestToken) return
+
+      this.heldToken = closestToken
+      closestToken.rotationToUpright = null
+      closestToken.object.setDepth(3)
+      this.heldTokenCollisionMask = closestToken.body.collisionFilter.mask
+      closestToken.body.collisionFilter.mask = 0
+      this.matter.body.set(closestToken.body, 'isSensor', true)
+      this.matter.body.setStatic(closestToken.body, true)
+      this.matter.body.setVelocity(closestToken.body, { x: 0, y: 0 })
+      this.matter.body.setAngularVelocity(closestToken.body, 0)
+    })
   }
 
   update() {
@@ -335,6 +399,8 @@ class NumberScene extends Phaser.Scene {
     const now = this.time.now
 
     for (const token of this.tokens) {
+      if (token === this.heldToken) continue
+
       const insideZone =
         token.object.x >= zoneLeft &&
         token.object.x <= zoneRight &&
@@ -399,6 +465,13 @@ class NumberScene extends Phaser.Scene {
     )
     this.cursorBox.setRotation(targetAngle)
     this.matter.setAngularVelocity(this.cursorBox, 0)
+
+    if (this.heldToken) {
+      const gripX = this.cursorBox.x + Math.sin(this.cursorBox.rotation) * this.cursorGripOffset
+      const gripY = this.cursorBox.y - Math.cos(this.cursorBox.rotation) * this.cursorGripOffset
+      this.matter.body.setPosition(this.heldToken.body, { x: gripX, y: gripY })
+      this.matter.body.setAngle(this.heldToken.body, this.cursorBox.rotation)
+    }
 
     const markerOffset = this.cursorHalfLength - this.cursorMarkerHeight / 2
     const markerXOffset = Math.sin(this.cursorBox.rotation) * markerOffset
