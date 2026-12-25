@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Phaser from 'phaser'
 import constructionPanelsImage from './assets/construction-panels.png'
 import gameBackgroundImage from './assets/game-background.png'
@@ -478,6 +478,7 @@ class NumberScene extends Phaser.Scene {
 
 function App() {
   const gameContainer = useRef<HTMLDivElement>(null) // reference to main where phaser canvas will be mounted
+  const [showInstructions, setShowInstructions] = useState(true)
 
   useEffect(() => { // runs after react renders
     const container = gameContainer.current
@@ -520,7 +521,49 @@ function App() {
   }, []) // empty dependency array ensures this effect runs only once after the initial render
 
   return (
-    <main className="game-screen" ref={gameContainer} /> // main container for the Phaser canvas
+    <>
+      <main
+        className="game-screen"
+        ref={gameContainer}
+        aria-hidden={showInstructions}
+      />
+      {showInstructions && (
+        <div className="instructions-overlay">
+          <section
+            className="instructions-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="instructions-title"
+          >
+            <h1 className="instructions-title" id="instructions-title">
+              HOW TO PLAY
+            </h1>
+            <ol className="instructions-list">
+              <li>
+                <span className="instruction-number" aria-hidden="true">1</span>
+                <span>The truck follows your mouse.</span>
+              </li>
+              <li>
+                <span className="instruction-number" aria-hidden="true">2</span>
+                <span>Left-click to grab, click again to drop.</span>
+              </li>
+              <li>
+                <span className="instruction-number" aria-hidden="true">3</span>
+                <span>Put numbers in the Construction Zone, then click the equal sign "=" to see the result.</span>
+              </li>
+            </ol>
+            <button
+              className="instructions-continue"
+              type="button"
+              autoFocus
+              onClick={() => setShowInstructions(false)}
+            >
+              CONTINUE
+            </button>
+          </section>
+        </div>
+      )}
+    </>
   )
 }
 
