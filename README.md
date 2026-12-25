@@ -22,6 +22,10 @@
 **public:** holds static files\
 **src:** source code
 
+## Run virtual environment
+npm run dev\
+ctrl + c
+
 ## Extra  
 **Plugins:**
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)

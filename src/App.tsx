@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Phaser from 'phaser'
+import truckGrabbingImage from './assets/truck-grabbing.png'
+import truckIdleImage from './assets/truck-idle.png'
 import './App.css'
 
 const DEBUG_MODE = false
@@ -93,14 +95,18 @@ class NumberScene extends Phaser.Scene {
   private heldToken: EquationToken | null = null
   private heldTokenCollisionMask: number | null = null
   private cursorBox: Phaser.GameObjects.Rectangle | null = null
-  private cursorFront: Phaser.GameObjects.Rectangle | null = null
-  private cursorBack: Phaser.GameObjects.Rectangle | null = null
+  private truckSprite: Phaser.GameObjects.Image | null = null
   private cursorHalfLength = 0
   private cursorGripOffset = 0
-  private cursorMarkerHeight = 0
+  private truckImageSize = 0
 
   constructor() {
     super('NumberScene') // internal name for the scene
+  }
+
+  preload() {
+    this.load.image('truck-idle', truckIdleImage)
+    this.load.image('truck-grabbing', truckGrabbingImage)
   }
 
   create() { // runs when scene starts
@@ -288,21 +294,21 @@ class NumberScene extends Phaser.Scene {
       panel.setScale(getPanelScale(gameSize.width, gameSize.height))
     })
 
-    // The front end starts at the pointer; the long box sits behind it.
+    // The truck faces right in its source image, with its nose toward the pointer.
     const pointer = this.input.activePointer
-    const cursorWidth = 66 * objectScale
-    const cursorHeight = 112 * objectScale
-    const markerHeight = 8 * objectScale
-    this.cursorHalfLength = cursorHeight / 2
-    this.cursorGripOffset = this.cursorHalfLength + 68 * objectScale
-    this.cursorMarkerHeight = markerHeight
+    this.truckImageSize = 172 * objectScale
+    const cursorWidth = this.truckImageSize * 25 / 32
+    const cursorHeight = this.truckImageSize * 13 / 32
+    this.cursorHalfLength = cursorWidth / 2
+    this.cursorGripOffset = this.cursorHalfLength
     const cursorBox = this.add
       .rectangle(
         pointer.worldX,
-        pointer.worldY + cursorHeight / 2,
+        pointer.worldY,
         cursorWidth,
         cursorHeight,
-        0xf59e0b,
+        0xffffff,
+        0,
       )
       .setDepth(1)
     this.cursorBox = cursorBox
@@ -313,23 +319,11 @@ class NumberScene extends Phaser.Scene {
       shape: { type: 'rectangle', width: cursorWidth, height: cursorHeight },
     })
 
-    this.cursorFront = this.add
-      .rectangle(
-        pointer.worldX,
-        pointer.worldY + markerHeight / 2,
-        cursorWidth * 0.82,
-        markerHeight,
-        0xfef3c7,
-      )
-      .setDepth(2)
-    this.cursorBack = this.add
-      .rectangle(
-        pointer.worldX,
-        pointer.worldY + cursorHeight - markerHeight / 2,
-        cursorWidth * 0.82,
-        markerHeight,
-        0x92400e,
-      )
+    this.textures.get('truck-idle').setFilter(Phaser.Textures.FilterMode.NEAREST)
+    this.textures.get('truck-grabbing').setFilter(Phaser.Textures.FilterMode.NEAREST)
+    this.truckSprite = this.add
+      .image(pointer.worldX, pointer.worldY, 'truck-idle')
+      .setDisplaySize(this.truckImageSize, this.truckImageSize)
       .setDepth(2)
 
     // Click near the truck to carry the closest piece; click again to drop it.
@@ -348,6 +342,7 @@ class NumberScene extends Phaser.Scene {
       if (this.heldToken) {
         const heldToken = this.heldToken
         heldToken.object.setDepth(0)
+        this.truckSprite?.setTexture('truck-idle')
         this.matter.body.set(heldToken.body, 'isSensor', false)
         this.matter.body.setStatic(heldToken.body, false)
         if (this.heldTokenCollisionMask !== null) {
@@ -381,6 +376,7 @@ class NumberScene extends Phaser.Scene {
       this.heldToken = closestToken
       closestToken.rotationToUpright = null
       closestToken.object.setDepth(3)
+      this.truckSprite?.setTexture('truck-grabbing')
       this.heldTokenCollisionMask = closestToken.body.collisionFilter.mask
       closestToken.body.collisionFilter.mask = 0
       this.matter.body.set(closestToken.body, 'isSensor', true)
@@ -440,14 +436,13 @@ class NumberScene extends Phaser.Scene {
       }
     }
 
-    if (!this.cursorBox || !this.cursorFront || !this.cursorBack) return
+    if (!this.cursorBox || !this.truckSprite) return
 
     const pointer = this.input.activePointer
     const deltaX = pointer.worldX - this.cursorBox.x
     const deltaY = pointer.worldY - this.cursorBox.y
     const targetAngle = deltaX * deltaX + deltaY * deltaY > 1
-      ? Phaser.Math.Angle.Between(this.cursorBox.x, this.cursorBox.y, pointer.worldX, pointer.worldY) +
-        Math.PI / 2
+      ? Phaser.Math.Angle.Between(this.cursorBox.x, this.cursorBox.y, pointer.worldX, pointer.worldY)
       : this.cursorBox.rotation
     const distanceToPointer = Math.sqrt(deltaX * deltaX + deltaY * deltaY)
     const maxSpeed = 2.4
@@ -460,28 +455,29 @@ class NumberScene extends Phaser.Scene {
     // Drive only along the facing direction so pointer wiggles don't push the box sideways.
     this.matter.setVelocity(
       this.cursorBox,
+      Math.cos(targetAngle) * speed,
       Math.sin(targetAngle) * speed,
-      -Math.cos(targetAngle) * speed,
     )
     this.cursorBox.setRotation(targetAngle)
     this.matter.setAngularVelocity(this.cursorBox, 0)
 
     if (this.heldToken) {
-      const gripX = this.cursorBox.x + Math.sin(this.cursorBox.rotation) * this.cursorGripOffset
-      const gripY = this.cursorBox.y - Math.cos(this.cursorBox.rotation) * this.cursorGripOffset
+      const gripX = this.cursorBox.x + Math.cos(this.cursorBox.rotation) * this.cursorGripOffset
+      const gripY = this.cursorBox.y + Math.sin(this.cursorBox.rotation) * this.cursorGripOffset
       this.matter.body.setPosition(this.heldToken.body, { x: gripX, y: gripY })
       this.matter.body.setAngle(this.heldToken.body, this.cursorBox.rotation)
     }
 
-    const markerOffset = this.cursorHalfLength - this.cursorMarkerHeight / 2
-    const markerXOffset = Math.sin(this.cursorBox.rotation) * markerOffset
-    const markerYOffset = -Math.cos(this.cursorBox.rotation) * markerOffset
-    this.cursorFront
-      .setPosition(this.cursorBox.x + markerXOffset, this.cursorBox.y + markerYOffset)
-      .setRotation(this.cursorBox.rotation)
-    this.cursorBack
-      .setPosition(this.cursorBox.x - markerXOffset, this.cursorBox.y - markerYOffset)
-      .setRotation(this.cursorBox.rotation)
+    const imageCenterOffset = 1.5 * this.truckImageSize / 32
+    const imageYCenterOffset = -0.5 * this.truckImageSize / 32
+    this.truckSprite
+      .setPosition(
+        this.cursorBox.x + Math.cos(targetAngle) * imageCenterOffset -
+          Math.sin(targetAngle) * imageYCenterOffset,
+        this.cursorBox.y + Math.sin(targetAngle) * imageCenterOffset +
+          Math.cos(targetAngle) * imageYCenterOffset,
+      )
+      .setRotation(targetAngle)
   }
 }
 
