@@ -141,17 +141,21 @@ export class NumberScene extends Phaser.Scene {
     const panelRight = centerX + panelWidth / 2
     const panelTop = centerY - panelHeight / 2
     const panelBottom = centerY + panelHeight / 2
-    const tokenDefinitions: Array<Pick<EquationToken, 'value' | 'kind'>> = [
-      { value: '7', kind: 'number' },
+    const tokenTypes: Array<Pick<EquationToken, 'value' | 'kind'>> = [
       { value: '1', kind: 'number' },
       { value: '2', kind: 'number' },
       { value: '3', kind: 'number' },
       { value: '4', kind: 'number' },
       { value: '5', kind: 'number' },
+      { value: '6', kind: 'number' },
+      { value: '7', kind: 'number' },
+      { value: '8', kind: 'number' },
+      { value: '9', kind: 'number' },
       { value: '−', kind: 'operator' },
       { value: '+', kind: 'operator' },
       { value: '×', kind: 'operator' },
     ]
+    const tokenDefinitions = tokenTypes.flatMap((token) => [token, { ...token }])
 
     const addToken = (value: string, kind: EquationToken['kind'], x: number, y: number) => {
       const object = this.add

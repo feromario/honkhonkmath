@@ -33,7 +33,6 @@ export function InstructionsModal({ onContinue }: InstructionsModalProps) {
         <button
           className="instructions-continue"
           type="button"
-          autoFocus
           onClick={onContinue}
         >
           CONTINUE
