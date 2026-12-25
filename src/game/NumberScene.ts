@@ -8,7 +8,8 @@ import { evaluateEquation, type EquationToken } from './equation'
 export const DEBUG_MODE = false
 
 const PANEL_ART_SCALE = 1.3
-const GAME_OBJECT_SCALE = 0.7
+const TRUCK_SCALE_FACTOR = 0.7
+const TOKEN_SCALE_FACTOR = 0.8
 const PANEL_WIDTH = 920
 const PANEL_HEIGHT = 220
 
@@ -30,7 +31,7 @@ export class NumberScene extends Phaser.Scene {
   private cursorHalfLength = 0
   private cursorGripOffset = 0
   private truckImageSize = 0
-  private objectScale = 1
+  private truckScale = 1
 
   constructor() {
     super('NumberScene') // internal name for the scene
@@ -132,9 +133,11 @@ export class NumberScene extends Phaser.Scene {
     })
 
     const panelScale = getPanelScale(this.scale.width, this.scale.height)
-    const objectScale = panelScale * GAME_OBJECT_SCALE
-    const initialObjectScale = objectScale
-    this.objectScale = objectScale
+    const truckScale = panelScale * TRUCK_SCALE_FACTOR
+    const tokenScale = truckScale * TOKEN_SCALE_FACTOR
+    const initialTruckScale = truckScale
+    const initialTokenScale = tokenScale
+    this.truckScale = truckScale
     const panelWidth = PANEL_WIDTH * PANEL_ART_SCALE * panelScale
     const panelHeight = PANEL_HEIGHT * PANEL_ART_SCALE * panelScale
     const panelLeft = centerX - panelWidth / 2
@@ -161,21 +164,21 @@ export class NumberScene extends Phaser.Scene {
       const object = this.add
         .text(x, y, value, {
           fontFamily: 'Ranchers',
-          fontSize: `${Math.round(144 * objectScale)}px`,
+          fontSize: `${Math.round(144 * tokenScale)}px`,
           color: '#131110',
         })
         .setOrigin(0.5)
 
       const width = kind === 'number'
-        ? Math.max(30 * objectScale, Math.min(66 * objectScale, object.width * 0.8))
+        ? Math.max(30 * tokenScale, Math.min(66 * tokenScale, object.width * 0.8))
         : value === '−'
-          ? 76 * objectScale
-          : 72 * objectScale
+          ? 76 * tokenScale
+          : 72 * tokenScale
       const height = kind === 'number'
-        ? 112 * objectScale
+        ? 112 * tokenScale
         : value === '−'
-          ? 28 * objectScale
-          : 72 * objectScale
+          ? 28 * tokenScale
+          : 72 * tokenScale
 
       this.matter.add.gameObject(object, {
         isStatic: DEBUG_MODE,
@@ -192,17 +195,23 @@ export class NumberScene extends Phaser.Scene {
       this.tokens.push({ value, kind, object, body, rotationToUpright: null })
     }
 
+    const sideAssignments = Phaser.Utils.Array.Shuffle([
+      ...Array(10).fill(0),
+      ...Array(2).fill(1),
+      ...Array(10).fill(2),
+      ...Array(2).fill(3),
+    ])
     const sideCounts = [0, 0, 0, 0]
-    tokenDefinitions.forEach((_, index) => {
-      sideCounts[index % 4] += 1
+    sideAssignments.forEach((side) => {
+      sideCounts[side] += 1
     })
     const sideSlots = [0, 0, 0, 0]
-    const edgeMargin = 80 * objectScale
+    const edgeMargin = 80 * tokenScale
     const randomGap = (availableSpace: number) =>
       Phaser.Math.Between(50, Math.max(50, Math.min(260, availableSpace)))
 
     tokenDefinitions.forEach((token, index) => {
-      const side = index % 4
+      const side = sideAssignments[index]
       const slot = sideSlots[side]
       sideSlots[side] += 1
       const fraction = (slot + 1) / (sideCounts[side] + 1)
@@ -230,7 +239,7 @@ export class NumberScene extends Phaser.Scene {
 
     // The truck faces right in its source image, with its nose toward the pointer.
     const pointer = this.input.activePointer
-    this.truckImageSize = 184 * objectScale
+    this.truckImageSize = 184 * truckScale
     const cursorWidth = this.truckImageSize * 25 / 32
     const cursorHeight = this.truckImageSize * 13 / 32
     this.cursorHalfLength = cursorWidth / 2
@@ -304,8 +313,8 @@ export class NumberScene extends Phaser.Scene {
           return {
             token,
             distance: Phaser.Math.Distance.Between(gripX, gripY, token.object.x, token.object.y),
-            pickupDistance: tokenRadius + 12 * this.objectScale,
-            isInFront: forwardDistance >= this.cursorHalfLength - 12 * this.objectScale,
+            pickupDistance: tokenRadius + 12 * this.truckScale,
+            isInFront: forwardDistance >= this.cursorHalfLength - 12 * this.truckScale,
           }
         })
         .filter(({ distance, pickupDistance, isInFront }) =>
@@ -342,21 +351,23 @@ export class NumberScene extends Phaser.Scene {
       fitBackground(gameSize.width, gameSize.height)
 
       const nextPanelScale = getPanelScale(gameSize.width, gameSize.height)
-      const nextObjectScale = nextPanelScale * GAME_OBJECT_SCALE
-      const objectScaleFactor = nextObjectScale / initialObjectScale
+      const nextTruckScale = nextPanelScale * TRUCK_SCALE_FACTOR
+      const nextTokenScale = nextTruckScale * TOKEN_SCALE_FACTOR
+      const truckScaleFactor = nextTruckScale / initialTruckScale
+      const tokenScaleFactor = nextTokenScale / initialTokenScale
       panel
         .setPosition(gameSize.width / 2, gameSize.height / 2)
         .setScale(nextPanelScale)
 
       for (const token of this.tokens) {
-        token.object.setScale(objectScaleFactor)
+        token.object.setScale(tokenScaleFactor)
       }
 
-      this.objectScale = nextObjectScale
-      this.truckImageSize = 184 * nextObjectScale
+      this.truckScale = nextTruckScale
+      this.truckImageSize = 184 * nextTruckScale
       this.cursorHalfLength = this.truckImageSize * 25 / 32 / 2
       this.cursorGripOffset = this.cursorHalfLength
-      this.cursorBox?.setScale(objectScaleFactor)
+      this.cursorBox?.setScale(truckScaleFactor)
       this.truckSprite?.setDisplaySize(this.truckImageSize, this.truckImageSize)
     })
   }
