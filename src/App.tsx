@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Phaser from 'phaser'
+import constructionPanelsImage from './assets/construction-panels.png'
+import gameBackgroundImage from './assets/game-background.png'
 import truckGrabbingImage from './assets/truck-grabbing.png'
 import truckIdleImage from './assets/truck-idle.png'
 import './App.css'
@@ -105,6 +107,8 @@ class NumberScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.image('game-background', gameBackgroundImage)
+    this.load.image('construction-panels', constructionPanelsImage)
     this.load.image('truck-idle', truckIdleImage)
     this.load.image('truck-grabbing', truckGrabbingImage)
   }
@@ -115,52 +119,42 @@ class NumberScene extends Phaser.Scene {
 
     const centerX = this.scale.width / 2
     const centerY = this.scale.height / 2
+    const background = this.add.image(centerX, centerY, 'game-background').setDepth(-1)
+    const backgroundWidth = background.width
+    const backgroundHeight = background.height
+    const fitBackground = (width: number, height: number) => {
+      background
+        .setPosition(width / 2, height / 2)
+        .setScale(Math.max(width / backgroundWidth, height / backgroundHeight))
+    }
+    fitBackground(this.scale.width, this.scale.height)
+
     const panel = this.add.container(centerX, centerY)
       .setScale(getPanelScale(this.scale.width, this.scale.height))
 
-    // Draw the centered construction panel and its empty input area.
-    const panelGraphics = this.add.graphics()
-    panelGraphics.fillStyle(0xf8fafc, 0.95)
-    panelGraphics.fillRoundedRect(-460, -110, 920, 220, 18)
-    panelGraphics.lineStyle(3, 0x374151, 1)
-    panelGraphics.strokeRoundedRect(-460, -110, 920, 220, 18)
-    panelGraphics.fillStyle(0xffffff, 1)
-    panelGraphics.fillRoundedRect(-436, -58, 570, 136, 10)
-    panelGraphics.lineStyle(2, 0x9ca3af, 1)
-    panelGraphics.strokeRoundedRect(-436, -58, 570, 136, 10)
-    panel.add(panelGraphics)
+    const panelArt = this.add.image(0, 0, 'construction-panels')
+    panelArt.setDisplaySize(920, 920 * panelArt.height / panelArt.width)
+    panel.add(panelArt)
 
-    const constructionLabel = this.add.text(-151, -84, 'CONSTRUCTION ZONE', {
-      fontFamily: 'Arial',
+    const constructionLabel = this.add.text(-215, -84, 'CONSTRUCTION ZONE', {
+      fontFamily: 'Ranchers',
       fontSize: '16px',
       color: '#374151',
     }).setOrigin(0.5)
     panel.add(constructionLabel)
 
-    const equalsButton = this.add.rectangle(202, 0, 88, 88, 0xf59e0b)
-      .setStrokeStyle(3, 0x374151)
+    const equalsButton = this.add.rectangle(131, 0, 140, 138, 0xffffff, 0)
       .setInteractive({ useHandCursor: true })
     panel.add(equalsButton)
 
-    const equalsLabel = this.add.text(202, 0, '=', {
+    const resultLabel = this.add.text(350, -84, 'RESULT', {
       fontFamily: 'Ranchers',
-      fontSize: '52px',
-      color: '#131110',
-    }).setOrigin(0.5)
-    panel.add(equalsLabel)
-
-    const resultBox = this.add.rectangle(353, 12, 166, 100, 0xffffff)
-      .setStrokeStyle(2, 0x9ca3af)
-    panel.add(resultBox)
-
-    const resultLabel = this.add.text(353, -54, 'RESULT', {
-      fontFamily: 'Arial',
       fontSize: '16px',
       color: '#374151',
     }).setOrigin(0.5)
     panel.add(resultLabel)
 
-    const resultText = this.add.text(353, 12, '?', {
+    const resultText = this.add.text(350, 0, '?', {
       fontFamily: 'Ranchers',
       fontSize: '42px',
       color: '#131110',
@@ -169,10 +163,10 @@ class NumberScene extends Phaser.Scene {
 
     equalsButton.on('pointerdown', () => {
       const currentPanelScale = getPanelScale(this.scale.width, this.scale.height)
-      const zoneLeft = this.scale.width / 2 - 436 * currentPanelScale
-      const zoneRight = this.scale.width / 2 + 134 * currentPanelScale
+      const zoneLeft = this.scale.width / 2 - 448 * currentPanelScale
+      const zoneRight = this.scale.width / 2 + 20 * currentPanelScale
       const zoneTop = this.scale.height / 2 - 58 * currentPanelScale
-      const zoneBottom = this.scale.height / 2 + 78 * currentPanelScale
+      const zoneBottom = this.scale.height / 2 + 58 * currentPanelScale
       const arrangedTokens = this.tokens
         .filter(({ object }) =>
           object.x >= zoneLeft &&
@@ -290,13 +284,14 @@ class NumberScene extends Phaser.Scene {
 
     this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
       this.matter.world.setBounds(0, 0, gameSize.width, gameSize.height)
+      fitBackground(gameSize.width, gameSize.height)
       panel.setPosition(gameSize.width / 2, gameSize.height / 2)
       panel.setScale(getPanelScale(gameSize.width, gameSize.height))
     })
 
     // The truck faces right in its source image, with its nose toward the pointer.
     const pointer = this.input.activePointer
-    this.truckImageSize = 172 * objectScale
+    this.truckImageSize = 184 * objectScale
     const cursorWidth = this.truckImageSize * 25 / 32
     const cursorHeight = this.truckImageSize * 13 / 32
     this.cursorHalfLength = cursorWidth / 2
@@ -388,10 +383,10 @@ class NumberScene extends Phaser.Scene {
 
   update() {
     const panelScale = getPanelScale(this.scale.width, this.scale.height)
-    const zoneLeft = this.scale.width / 2 - 436 * panelScale
-    const zoneRight = this.scale.width / 2 + 134 * panelScale
+    const zoneLeft = this.scale.width / 2 - 448 * panelScale
+    const zoneRight = this.scale.width / 2 + 20 * panelScale
     const zoneTop = this.scale.height / 2 - 58 * panelScale
-    const zoneBottom = this.scale.height / 2 + 78 * panelScale
+    const zoneBottom = this.scale.height / 2 + 58 * panelScale
     const now = this.time.now
 
     for (const token of this.tokens) {
