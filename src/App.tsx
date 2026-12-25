@@ -322,8 +322,7 @@ class NumberScene extends Phaser.Scene {
       .setDisplaySize(this.truckImageSize, this.truckImageSize)
       .setDepth(2)
 
-    // Click near the truck to carry the closest piece; click again to drop it.
-    const cursorRadius = Math.hypot(cursorWidth / 2, cursorHeight / 2)
+    // Pick up only from the truck's front; click again to drop the carried piece.
     const pickupPadding = 12 * objectScale
     this.input.on('pointerdown', (clickedPointer: Phaser.Input.Pointer) => {
       const cursorBox = this.cursorBox
@@ -352,21 +351,29 @@ class NumberScene extends Phaser.Scene {
         return
       }
 
+      const forwardX = Math.cos(cursorBox.rotation)
+      const forwardY = Math.sin(cursorBox.rotation)
+      const gripX = cursorBox.x + forwardX * this.cursorGripOffset
+      const gripY = cursorBox.y + forwardY * this.cursorGripOffset
       const closestToken = this.tokens
-        .map((token) => ({
-          token,
-          distance: Phaser.Math.Distance.Between(
-            cursorBox.x,
-            cursorBox.y,
-            token.object.x,
-            token.object.y,
-          ),
-          pickupDistance: cursorRadius + Math.hypot(
+        .map((token) => {
+          const offsetX = token.object.x - cursorBox.x
+          const offsetY = token.object.y - cursorBox.y
+          const forwardDistance = offsetX * forwardX + offsetY * forwardY
+          const tokenRadius = Math.hypot(
             (token.body.bounds.max.x - token.body.bounds.min.x) / 2,
             (token.body.bounds.max.y - token.body.bounds.min.y) / 2,
-          ) + pickupPadding,
-        }))
-        .filter(({ distance, pickupDistance }) => distance <= pickupDistance)
+          )
+          return {
+            token,
+            distance: Phaser.Math.Distance.Between(gripX, gripY, token.object.x, token.object.y),
+            pickupDistance: tokenRadius + pickupPadding,
+            isInFront: forwardDistance >= this.cursorHalfLength - pickupPadding,
+          }
+        })
+        .filter(({ distance, pickupDistance, isInFront }) =>
+          isInFront && distance <= pickupDistance,
+        )
         .sort((first, second) => first.distance - second.distance)[0]?.token
 
       if (!closestToken) {
