@@ -21,6 +21,7 @@ export class NumberScene extends Phaser.Scene {
   private cursorHalfLength = 0
   private cursorGripOffset = 0
   private truckImageSize = 0
+  private objectScale = 1
 
   constructor() {
     super('NumberScene') // internal name for the scene
@@ -110,9 +111,10 @@ export class NumberScene extends Phaser.Scene {
       }
     })
 
-    // Keep objects at the size they had under FIT mode while the canvas resizes.
-    const objectScale = Math.min(this.scale.width / 1600, this.scale.height / 1200)
-    const panelScale = getPanelScale(this.scale.width, this.scale.height)
+    const objectScale = getPanelScale(this.scale.width, this.scale.height)
+    const initialObjectScale = objectScale
+    this.objectScale = objectScale
+    const panelScale = objectScale
     const panelWidth = 920 * panelScale
     const panelHeight = 220 * panelScale
     const panelLeft = centerX - panelWidth / 2
@@ -202,13 +204,6 @@ export class NumberScene extends Phaser.Scene {
       addToken(token.value, token.kind, x, y)
     })
 
-    this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
-      this.matter.world.setBounds(0, 0, gameSize.width, gameSize.height)
-      fitBackground(gameSize.width, gameSize.height)
-      panel.setPosition(gameSize.width / 2, gameSize.height / 2)
-      panel.setScale(getPanelScale(gameSize.width, gameSize.height))
-    })
-
     // The truck faces right in its source image, with its nose toward the pointer.
     const pointer = this.input.activePointer
     this.truckImageSize = 184 * objectScale
@@ -242,7 +237,6 @@ export class NumberScene extends Phaser.Scene {
       .setDepth(2)
 
     // Pick up only from the truck's front; click again to drop the carried piece.
-    const pickupPadding = 12 * objectScale
     this.input.on('pointerdown', (clickedPointer: Phaser.Input.Pointer) => {
       const cursorBox = this.cursorBox
       if (
@@ -286,8 +280,8 @@ export class NumberScene extends Phaser.Scene {
           return {
             token,
             distance: Phaser.Math.Distance.Between(gripX, gripY, token.object.x, token.object.y),
-            pickupDistance: tokenRadius + pickupPadding,
-            isInFront: forwardDistance >= this.cursorHalfLength - pickupPadding,
+            pickupDistance: tokenRadius + 12 * this.objectScale,
+            isInFront: forwardDistance >= this.cursorHalfLength - 12 * this.objectScale,
           }
         })
         .filter(({ distance, pickupDistance, isInFront }) =>
@@ -317,6 +311,28 @@ export class NumberScene extends Phaser.Scene {
       this.matter.body.setStatic(closestToken.body, true)
       this.matter.body.setVelocity(closestToken.body, { x: 0, y: 0 })
       this.matter.body.setAngularVelocity(closestToken.body, 0)
+    })
+
+    this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
+      this.matter.world.setBounds(0, 0, gameSize.width, gameSize.height)
+      fitBackground(gameSize.width, gameSize.height)
+
+      const nextObjectScale = getPanelScale(gameSize.width, gameSize.height)
+      const objectScaleFactor = nextObjectScale / initialObjectScale
+      panel
+        .setPosition(gameSize.width / 2, gameSize.height / 2)
+        .setScale(nextObjectScale)
+
+      for (const token of this.tokens) {
+        token.object.setScale(objectScaleFactor)
+      }
+
+      this.objectScale = nextObjectScale
+      this.truckImageSize = 184 * nextObjectScale
+      this.cursorHalfLength = this.truckImageSize * 25 / 32 / 2
+      this.cursorGripOffset = this.cursorHalfLength
+      this.cursorBox?.setScale(objectScaleFactor)
+      this.truckSprite?.setDisplaySize(this.truckImageSize, this.truckImageSize)
     })
   }
 
