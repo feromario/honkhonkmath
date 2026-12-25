@@ -7,8 +7,17 @@ import { evaluateEquation, type EquationToken } from './equation'
 
 export const DEBUG_MODE = false
 
+const PANEL_ART_SCALE = 1.3
+const GAME_OBJECT_SCALE = 0.7
+const PANEL_WIDTH = 920
+const PANEL_HEIGHT = 220
+
 const getPanelScale = (width: number, height: number) =>
-  Math.min(1, (width - 32) / 920, (height - 32) / 220)
+  Math.min(
+    1,
+    (width - 32) / (PANEL_WIDTH * PANEL_ART_SCALE),
+    (height - 32) / (PANEL_HEIGHT * PANEL_ART_SCALE),
+  )
 
 // creates scene for objects and behaviours
 export class NumberScene extends Phaser.Scene {
@@ -54,40 +63,51 @@ export class NumberScene extends Phaser.Scene {
       .setScale(getPanelScale(this.scale.width, this.scale.height))
 
     const panelArt = this.add.image(0, 0, 'construction-panels')
-    panelArt.setDisplaySize(920, 920 * panelArt.height / panelArt.width)
+    panelArt.setDisplaySize(
+      PANEL_WIDTH * PANEL_ART_SCALE,
+      PANEL_WIDTH * PANEL_ART_SCALE * panelArt.height / panelArt.width,
+    )
     panel.add(panelArt)
 
-    const constructionLabel = this.add.text(-215, -84, 'CONSTRUCTION ZONE', {
+    const constructionLabel = this.add.text(-215 * PANEL_ART_SCALE, -84 * PANEL_ART_SCALE, 'CONSTRUCTION ZONE', {
       fontFamily: 'Ranchers',
-      fontSize: '16px',
+      fontSize: `${16 * PANEL_ART_SCALE}px`,
       color: '#374151',
     }).setOrigin(0.5)
     panel.add(constructionLabel)
 
-    const equalsButton = this.add.rectangle(131, 0, 140, 138, 0xffffff, 0)
+    const equalsButton = this.add.rectangle(
+      131 * PANEL_ART_SCALE,
+      0,
+      140 * PANEL_ART_SCALE,
+      138 * PANEL_ART_SCALE,
+      0xffffff,
+      0,
+    )
       .setInteractive({ useHandCursor: true })
     panel.add(equalsButton)
 
-    const resultLabel = this.add.text(350, -84, 'RESULT', {
+    const resultLabel = this.add.text(350 * PANEL_ART_SCALE, -84 * PANEL_ART_SCALE, 'RESULT', {
       fontFamily: 'Ranchers',
-      fontSize: '16px',
+      fontSize: `${16 * PANEL_ART_SCALE}px`,
       color: '#374151',
     }).setOrigin(0.5)
     panel.add(resultLabel)
 
-    const resultText = this.add.text(350, 0, '?', {
+    const resultText = this.add.text(350 * PANEL_ART_SCALE, 0, '?', {
       fontFamily: 'Ranchers',
-      fontSize: '42px',
+      fontSize: `${42 * PANEL_ART_SCALE}px`,
       color: '#131110',
     }).setOrigin(0.5)
     panel.add(resultText)
 
     equalsButton.on('pointerdown', () => {
       const currentPanelScale = getPanelScale(this.scale.width, this.scale.height)
-      const zoneLeft = this.scale.width / 2 - 448 * currentPanelScale
-      const zoneRight = this.scale.width / 2 + 20 * currentPanelScale
-      const zoneTop = this.scale.height / 2 - 58 * currentPanelScale
-      const zoneBottom = this.scale.height / 2 + 58 * currentPanelScale
+      const panelContentScale = PANEL_ART_SCALE * currentPanelScale
+      const zoneLeft = this.scale.width / 2 - 448 * panelContentScale
+      const zoneRight = this.scale.width / 2 + 20 * panelContentScale
+      const zoneTop = this.scale.height / 2 - 58 * panelContentScale
+      const zoneBottom = this.scale.height / 2 + 58 * panelContentScale
       const arrangedTokens = this.tokens
         .filter(({ object }) =>
           object.x >= zoneLeft &&
@@ -100,23 +120,23 @@ export class NumberScene extends Phaser.Scene {
       const evaluation = evaluateEquation(arrangedTokens)
       if (evaluation.valid) {
         resultText
-          .setFontSize('42px')
+          .setFontSize(`${42 * PANEL_ART_SCALE}px`)
           .setColor('#131110')
           .setText(String(evaluation.value))
       } else {
         resultText
-          .setFontSize('16px')
+          .setFontSize(`${16 * PANEL_ART_SCALE}px`)
           .setColor('#b91c1c')
           .setText(evaluation.message)
       }
     })
 
-    const objectScale = getPanelScale(this.scale.width, this.scale.height)
+    const panelScale = getPanelScale(this.scale.width, this.scale.height)
+    const objectScale = panelScale * GAME_OBJECT_SCALE
     const initialObjectScale = objectScale
     this.objectScale = objectScale
-    const panelScale = objectScale
-    const panelWidth = 920 * panelScale
-    const panelHeight = 220 * panelScale
+    const panelWidth = PANEL_WIDTH * PANEL_ART_SCALE * panelScale
+    const panelHeight = PANEL_HEIGHT * PANEL_ART_SCALE * panelScale
     const panelLeft = centerX - panelWidth / 2
     const panelRight = centerX + panelWidth / 2
     const panelTop = centerY - panelHeight / 2
@@ -317,11 +337,12 @@ export class NumberScene extends Phaser.Scene {
       this.matter.world.setBounds(0, 0, gameSize.width, gameSize.height)
       fitBackground(gameSize.width, gameSize.height)
 
-      const nextObjectScale = getPanelScale(gameSize.width, gameSize.height)
+      const nextPanelScale = getPanelScale(gameSize.width, gameSize.height)
+      const nextObjectScale = nextPanelScale * GAME_OBJECT_SCALE
       const objectScaleFactor = nextObjectScale / initialObjectScale
       panel
         .setPosition(gameSize.width / 2, gameSize.height / 2)
-        .setScale(nextObjectScale)
+        .setScale(nextPanelScale)
 
       for (const token of this.tokens) {
         token.object.setScale(objectScaleFactor)
@@ -338,10 +359,11 @@ export class NumberScene extends Phaser.Scene {
 
   update() {
     const panelScale = getPanelScale(this.scale.width, this.scale.height)
-    const zoneLeft = this.scale.width / 2 - 448 * panelScale
-    const zoneRight = this.scale.width / 2 + 20 * panelScale
-    const zoneTop = this.scale.height / 2 - 58 * panelScale
-    const zoneBottom = this.scale.height / 2 + 58 * panelScale
+    const panelContentScale = PANEL_ART_SCALE * panelScale
+    const zoneLeft = this.scale.width / 2 - 448 * panelContentScale
+    const zoneRight = this.scale.width / 2 + 20 * panelContentScale
+    const zoneTop = this.scale.height / 2 - 58 * panelContentScale
+    const zoneBottom = this.scale.height / 2 + 58 * panelContentScale
     const now = this.time.now
 
     for (const token of this.tokens) {
