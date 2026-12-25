@@ -73,7 +73,9 @@ export class NumberScene extends Phaser.Scene {
     const constructionLabel = this.add.text(-215 * PANEL_ART_SCALE, -84 * PANEL_ART_SCALE, 'CONSTRUCTION ZONE', {
       fontFamily: 'Ranchers',
       fontSize: `${16 * PANEL_ART_SCALE}px`,
-      color: '#374151',
+      color: '#FFF3D6',
+      stroke: '#000000',
+      strokeThickness: 8 * PANEL_ART_SCALE,
     }).setOrigin(0.5)
     panel.add(constructionLabel)
 
@@ -91,7 +93,9 @@ export class NumberScene extends Phaser.Scene {
     const resultLabel = this.add.text(350 * PANEL_ART_SCALE, -84 * PANEL_ART_SCALE, 'RESULT', {
       fontFamily: 'Ranchers',
       fontSize: `${16 * PANEL_ART_SCALE}px`,
-      color: '#374151',
+      color: '#FFF3D6',
+      stroke: '#000000',
+      strokeThickness: 8 * PANEL_ART_SCALE,
     }).setOrigin(0.5)
     panel.add(resultLabel)
 
