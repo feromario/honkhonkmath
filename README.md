@@ -1,3 +1,5 @@
+<img width="1387" height="812" alt="Screenshot 2026-12-25 173348" src="https://github.com/user-attachments/assets/69cb14aa-6c2a-4c61-aca3-3385c33f99c2" />
+
 # Honk Honk Math
 
 A responsive arithmetic game built with React, TypeScript, Vite, and Phaser. Move a small truck around the play area to collect number and operation tokens, arrange them in the construction zone, and evaluate the expression.
