@@ -161,11 +161,20 @@ export class NumberScene extends Phaser.Scene {
     const tokenDefinitions = tokenTypes.flatMap((token) => [token, { ...token }])
 
     const addToken = (value: string, kind: EquationToken['kind'], x: number, y: number) => {
+      const color = value === '+'
+        ? '#86A65D'
+        : value === '−'
+          ? '#97453E'
+          : value === '×'
+            ? '#E38E00'
+            : '#131110'
       const object = this.add
         .text(x, y, value, {
           fontFamily: 'Ranchers',
           fontSize: `${Math.round(144 * tokenScale)}px`,
-          color: '#131110',
+          color,
+          stroke: kind === 'operator' ? '#000000' : '#131110',
+          strokeThickness: kind === 'operator' ? Math.max(1, 10 * tokenScale) : 0,
         })
         .setOrigin(0.5)
 
