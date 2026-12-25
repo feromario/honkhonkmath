@@ -195,42 +195,24 @@ export class NumberScene extends Phaser.Scene {
       this.tokens.push({ value, kind, object, body, rotationToUpright: null })
     }
 
-    const sideAssignments = Phaser.Utils.Array.Shuffle([
-      ...Array(10).fill(0),
-      ...Array(2).fill(1),
-      ...Array(10).fill(2),
-      ...Array(2).fill(3),
-    ])
-    const sideCounts = [0, 0, 0, 0]
-    sideAssignments.forEach((side) => {
-      sideCounts[side] += 1
-    })
-    const sideSlots = [0, 0, 0, 0]
+    const shuffledTokens = Phaser.Utils.Array.Shuffle(tokenDefinitions)
+    const tokensPerRow = shuffledTokens.length / 2
+    const rowSlots = [0, 0]
     const edgeMargin = 80 * tokenScale
     const randomGap = (availableSpace: number) =>
       Phaser.Math.Between(50, Math.max(50, Math.min(260, availableSpace)))
 
-    tokenDefinitions.forEach((token, index) => {
-      const side = sideAssignments[index]
-      const slot = sideSlots[side]
-      sideSlots[side] += 1
-      const fraction = (slot + 1) / (sideCounts[side] + 1)
-      let x: number
-      let y: number
-
-      if (side === 0) {
-        x = panelLeft + panelWidth * fraction
-        y = panelTop - randomGap(panelTop - edgeMargin)
-      } else if (side === 1) {
-        x = panelRight + randomGap(this.scale.width - panelRight - edgeMargin)
-        y = Phaser.Math.Linear(edgeMargin, this.scale.height - edgeMargin, fraction)
-      } else if (side === 2) {
-        x = panelRight - panelWidth * fraction
-        y = panelBottom + randomGap(this.scale.height - panelBottom - edgeMargin)
-      } else {
-        x = panelLeft - randomGap(panelLeft - edgeMargin)
-        y = Phaser.Math.Linear(edgeMargin, this.scale.height - edgeMargin, fraction)
-      }
+    shuffledTokens.forEach((token, index) => {
+      const row = index < tokensPerRow ? 0 : 1
+      const slot = rowSlots[row]
+      rowSlots[row] += 1
+      const fraction = (slot + 1) / (tokensPerRow + 1)
+      let x = row === 0
+        ? panelLeft + panelWidth * fraction
+        : panelRight - panelWidth * fraction
+      let y = row === 0
+        ? panelTop - randomGap(panelTop - edgeMargin)
+        : panelBottom + randomGap(this.scale.height - panelBottom - edgeMargin)
 
       x = Phaser.Math.Clamp(x, edgeMargin, this.scale.width - edgeMargin)
       y = Phaser.Math.Clamp(y, edgeMargin, this.scale.height - edgeMargin)
