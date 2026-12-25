@@ -1,34 +1,17 @@
-<!-- browser's starting page -->
-<!-- sets #root for React to render into; loads the main.tsx script -->
-
+<!-- HTML shell served by Vite before React starts. -->
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Match the layout viewport to the device for responsive game sizing. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>honkhonkmath</title>
   </head>
-
   <body>
-    <div id="root"> <!-- react root render -->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    </div>
+    <!-- React mounts the app and its Phaser canvas into this element. -->
+    <div id="root"></div>
+    <!-- Load the TypeScript/JSX entry point as a browser module. -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
-
 </html>

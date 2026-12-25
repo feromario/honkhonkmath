@@ -9,6 +9,7 @@
 }
 
 :root {
+  /* Shared palette and font stacks for React-rendered UI. */
   --text: #6b6375;
   --bg: #fff;
 
@@ -25,6 +26,7 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
+  /* Slightly reduce global text size on tablet and smaller layouts. */
   @media (max-width: 1024px) {
     font-size: 16px;
   }
@@ -32,6 +34,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    /* Provide dark-scheme tokens for any DOM UI that opts into them. */
     --text: #9ca3af;
     --bg: #16171d;
   }
@@ -42,6 +45,7 @@
   max-width: none;
   margin: 0 auto;
   text-align: center;
+  /* Let the game container take the full viewport height. */
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -49,10 +53,12 @@
 }
 
 body {
+  /* Remove the browser's default page inset around the canvas. */
   margin: 0;
 }
 
 p {
+  /* Avoid default paragraph spacing when text is used in overlays. */
   margin: 0;
 }
 

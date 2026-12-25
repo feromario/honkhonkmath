@@ -1,4 +1,6 @@
+/* Styles the first-run instructions overlay, card, and responsive controls. */
 .instructions-overlay {
+  /* Sit above the canvas and center the card even when the viewport is resized. */
   position: fixed;
   inset: 0;
   z-index: 10;
@@ -6,11 +8,13 @@
   place-items: center;
   box-sizing: border-box;
   padding: 16px;
+  /* Dim and soften the game without removing it from the page layout. */
   background: rgb(35 27 18 / 58%);
   backdrop-filter: blur(3px);
 }
 
 .instructions-card {
+  /* Keep the dialog within both narrow and short viewports. */
   width: min(480px, calc(100vw - 32px));
   max-height: calc(100svh - 32px);
   box-sizing: border-box;
@@ -19,6 +23,7 @@
   gap: 20px;
   padding: clamp(20px, 5vw, 32px);
   overflow: hidden;
+  /* Preserve the themed card edge and raised-button visual style. */
   border: 3px solid #282016;
   border-radius: 20px;
   background: #fff5df;
@@ -28,6 +33,7 @@
 }
 
 .instructions-title {
+  /* Reset browser heading spacing so the card's flex gap controls layout. */
   margin: 0;
   color: #30271e;
   font: 400 clamp(30px, 7vw, 38px) / 1 'Ranchers', sans-serif;
@@ -36,6 +42,7 @@
 .instructions-list {
   display: grid;
   gap: 12px;
+  /* Use a controlled grid instead of browser-default list indentation. */
   margin: 0;
   padding: 0;
   list-style: none;
@@ -43,6 +50,7 @@
 }
 
 .instructions-list li {
+  /* Reserve a fixed column for each numbered step badge. */
   display: grid;
   grid-template-columns: 28px 1fr;
   align-items: center;
@@ -52,6 +60,7 @@
 }
 
 .instruction-number {
+  /* Center each decorative number inside a consistent circular badge. */
   display: grid;
   width: 28px;
   height: 28px;
@@ -64,6 +73,7 @@
 }
 
 .instructions-continue {
+  /* Keep the main action large and centered for pointer and touch use. */
   align-self: center;
   min-width: 172px;
   padding: 10px 24px;
@@ -81,11 +91,13 @@
 }
 
 .instructions-continue:focus-visible {
+  /* Keep keyboard focus visible without showing an outline on initial render. */
   outline: 3px solid #282016;
   outline-offset: 5px;
 }
 
 @media (max-height: 520px) {
+  /* Reduce spacing so the dialog remains usable in short viewports. */
   .instructions-card {
     gap: 12px;
     padding: 16px 24px;

@@ -1,8 +1,9 @@
-/* styles for the top-level App component */
-
-/* styles phaser canvas container */
+/* Keeps the Phaser canvas container viewport-sized and clips overflow. */
 .game-screen {
+  /* Use the small-viewport-safe unit so mobile browser chrome does not hide the canvas. */
   width: 100%;
+  /* The game scene handles its own internal scaling; the host fills the page. */
   height: 100svh;
+  /* Prevent the Phaser canvas from creating scrollbars outside the game area. */
   overflow: hidden;
 }
