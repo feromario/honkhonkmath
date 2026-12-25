@@ -96,6 +96,7 @@ class NumberScene extends Phaser.Scene {
   private tokens: EquationToken[] = []
   private heldToken: EquationToken | null = null
   private heldTokenCollisionMask: number | null = null
+  private grabFlashTimer: Phaser.Time.TimerEvent | null = null
   private cursorBox: Phaser.GameObjects.Rectangle | null = null
   private truckSprite: Phaser.GameObjects.Image | null = null
   private cursorHalfLength = 0
@@ -337,6 +338,8 @@ class NumberScene extends Phaser.Scene {
       if (this.heldToken) {
         const heldToken = this.heldToken
         heldToken.object.setDepth(0)
+        this.grabFlashTimer?.remove(false)
+        this.grabFlashTimer = null
         this.truckSprite?.setTexture('truck-idle')
         this.matter.body.set(heldToken.body, 'isSensor', false)
         this.matter.body.setStatic(heldToken.body, false)
@@ -366,8 +369,18 @@ class NumberScene extends Phaser.Scene {
         .filter(({ distance, pickupDistance }) => distance <= pickupDistance)
         .sort((first, second) => first.distance - second.distance)[0]?.token
 
-      if (!closestToken) return
+      if (!closestToken) {
+        this.truckSprite?.setTexture('truck-grabbing')
+        this.grabFlashTimer?.remove(false)
+        this.grabFlashTimer = this.time.delayedCall(100, () => {
+          this.grabFlashTimer = null
+          if (!this.heldToken) this.truckSprite?.setTexture('truck-idle')
+        })
+        return
+      }
 
+      this.grabFlashTimer?.remove(false)
+      this.grabFlashTimer = null
       this.heldToken = closestToken
       closestToken.rotationToUpright = null
       closestToken.object.setDepth(3)
