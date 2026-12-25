@@ -22,6 +22,15 @@
 **public:** holds static files\
 **src:** source code
 
+## Source layout
+- `src/main.tsx`: React entry point.
+- `src/App.tsx`: page composition, instructions state, and Phaser lifecycle.
+- `src/components/`: React interface components and their styles.
+- `src/game/equation.ts`: token types and equation evaluation.
+- `src/game/createNumberGame.ts`: Phaser engine configuration.
+- `src/game/NumberScene.ts`: Phaser scene lifecycle and orchestration.
+- `src/game/scene/`: focused scene modules for assets, background, layout, panel UI, token spawning/rotation, and truck controls.
+
 ## Run virtual environment
 npm run dev\
 ctrl + c

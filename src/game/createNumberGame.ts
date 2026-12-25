@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
-import { DEBUG_MODE, NumberScene } from './NumberScene'
+import { NumberScene } from './NumberScene'
+import { DEBUG_MODE } from './scene/constants'
 
 export const createNumberGame = (parent: HTMLElement): Phaser.Game =>
   new Phaser.Game({
